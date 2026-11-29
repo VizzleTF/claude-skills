@@ -2,6 +2,12 @@
 
 All notable changes to the `vi-code` plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-11-29
+
+### Changed
+
+- A bug fix's regression test is run once against the old code (for example with the fix stashed), and the report says it failed. Before, the rule asked for such a test but not for the run. In a 15-run A/B the agent ran it on the old code once and otherwise wrote that the test would have failed.
+
 ## [0.5.2] - 2026-11-28
 
 ### Added
