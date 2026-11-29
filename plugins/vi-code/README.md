@@ -6,7 +6,7 @@ Claude Code makes small code changes that reach every caller.
 - reuses the codebase, then the stdlib, then installed dependencies; new code last
 - adds no option, wrapper or abstraction nobody asked for
 - keeps validation where outside input enters, lets errors inside trusted code surface
-- adds a small test for new logic and a failing-first test for a bug fix
+- adds a small test for new logic and, for a bug fix, a test it has run against the old code and seen fail
 - runs the project's tests and linter, never weakens a test to pass
 - proves a bug's cause before the fix
 - comments only what the code cannot show, in a few lowercase words
