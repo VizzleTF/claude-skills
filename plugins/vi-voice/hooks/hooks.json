@@ -3,7 +3,8 @@
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "cat \"${CLAUDE_PLUGIN_ROOT}/style.md\" 2>/dev/null || true", "timeout": 5 }
+          { "type": "command", "command": "cat \"${CLAUDE_PLUGIN_ROOT}/style.md\" 2>/dev/null || true", "timeout": 5 },
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/mark.sh\"", "timeout": 5 }
         ]
       }
     ]

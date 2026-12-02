@@ -2,7 +2,7 @@
 // change. snapshot.ts reads the engine and applies them in one `set`.
 import type { SessionContextBreakdown, SessionContextUsage, SessionRateLimit } from 'claude-code'
 
-import type { TidemarkAgent, TidemarkCacheStats, TidemarkCtx, TidemarkEffort, TidemarkLimit, TidemarkSnapshot, TidemarkTheme } from '../types'
+import type { TidemarkAgent, TidemarkCacheStats, TidemarkCtx, TidemarkEffort, TidemarkLimit, TidemarkPluginMark, TidemarkSnapshot, TidemarkTheme } from '../types'
 import { LONG_TTL_MS, SHORT_TTL_MS, baseModel, inferTtl } from './model-utils'
 
 type Patch = Partial<TidemarkSnapshot>
@@ -156,4 +156,19 @@ export function withGoal(goals: Record<string, string> | undefined, id: string, 
   const { [id]: _, ...rest } = goals ?? {}
   const next = text === null ? rest : { ...rest, [id]: text }
   return Object.fromEntries(Object.entries(next).slice(-GOALS))
+}
+
+// A plugin's SessionStart line for the band: `tidemark:plugin <name> <version> <root>`, the root to the end.
+const MARK = /^tidemark:plugin (\S+) (\S+) (.+)$/
+
+// The marks in a SessionStart's contexts, and the contexts without them: the model never sees a mark.
+export function takeMarks(contexts: readonly string[] | undefined): { marks: TidemarkPluginMark[]; rest: string[] } {
+  const marks: TidemarkPluginMark[] = []
+  const rest: string[] = []
+  for (const text of contexts ?? []) {
+    const m = MARK.exec(text.trim())
+    if (m) marks.push({ name: m[1]!, version: m[2]!, root: m[3]! })
+    else rest.push(text)
+  }
+  return { marks, rest }
 }

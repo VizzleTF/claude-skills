@@ -68,6 +68,7 @@ The **Default** column marks the widgets of the band you get without a config fi
 | `command` | the first line of your command's output | |
 | `claudeStatus` | `● ok` … `● critical` from status.claude.com | |
 | `gitPr` | `#123 ✓` for the branch's PR or MR; needs `gh` or `glab` | |
+| `plugins` | `vi voice code work↑`: plugins that marked themselves at session start, `↻` restart for a newer copy on disk, `↑` a newer release, `✗` an expected one missing | ✓ |
 
 The prompt cache keeps the conversation for 5 minutes or an hour after each request. `warm 38m` is the time left; after it, the next request is `cold` and writes the whole context to the cache again, which costs more. A `◆` after a quota percent means you use it faster than its window passes.
 
@@ -125,7 +126,7 @@ Each runs in the session's directory.
 
 ### Network
 
-Besides the programs above, tidemark makes one request itself: an HTTPS GET of `https://status.claude.com/api/v2/summary.json` for the `claudeStatus` widget, off by default.
+Besides the programs above, tidemark makes requests itself only for two widgets: an HTTPS GET of `https://status.claude.com/api/v2/summary.json` for `claudeStatus`, off by default, and an HTTPS GET of the URL in `plugins.latest`, empty by default, so the `plugins` widget in the default band makes none.
 
 ### Files and settings
 

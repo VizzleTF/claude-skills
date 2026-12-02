@@ -2,6 +2,13 @@
 
 All notable changes to the `tidemark` plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-02
+
+### Added
+
+- The `plugins` widget, in the default band before `actions`: the plugins that marked themselves at session start (vi-voice, vi-code and vi-work do from this release), as `vi voice code work`. `↻` with a version marks a plugin whose copy on disk is another version than the session loaded, so a restart picks it up; `↑` marks a newer release at the URL in the `latest` option; `✗` marks a name from `expect` that sent no mark. `latest` is read from the global config only and is empty by default, so the default band makes no request.
+- The marks are taken out of the context the model gets.
+
 ## [0.5.3] - 2026-11-28
 
 ### Fixed

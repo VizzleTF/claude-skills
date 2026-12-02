@@ -3,7 +3,7 @@
 export type TidemarkWidgetId =
   | 'context' | 'cache' | 'quota5h' | 'quota7d' | 'cost' | 'agents' | 'model' | 'git' | 'cwd'
   | 'sessionTime' | 'compactions' | 'tokenSpeed' | 'command' | 'claudeStatus' | 'gitPr' | 'flex'
-  | 'compact' | 'actions' | 'goal' | 'project'
+  | 'compact' | 'actions' | 'goal' | 'project' | 'plugins'
 
 export type TidemarkWidgetItem = {
   widget: TidemarkWidgetId
@@ -69,6 +69,10 @@ export type TidemarkBreakdown = {
   mcp: { server: string; tokens: number }[]
 }
 
+// A plugin's SessionStart mark (`tidemark:plugin <name> <version> <root>`): the version this session loaded
+// and the folder it came from.
+export type TidemarkPluginMark = { name: string; version: string; root: string }
+
 // Everything the session knows, as data. Written by the snapshot module only.
 export type TidemarkSnapshot = {
   ctx: TidemarkCtx | null
@@ -105,6 +109,8 @@ export type TidemarkSnapshot = {
   // What /tidemark-goal set for this session, and the project note /tidemark-project keeps on disk.
   goal: string | null
   project: string | null
+  // The plugins that marked themselves at the last SessionStart, in the order of their hooks.
+  plugins: TidemarkPluginMark[]
 }
 
 // Bookkeeping the snapshot module keeps between events; not part of the snapshot.

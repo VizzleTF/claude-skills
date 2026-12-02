@@ -38,7 +38,8 @@
                 "gitPr",
                 "flex",
                 "compact",
-                "actions"
+                "actions",
+                "plugins"
               ]
             },
             {
@@ -875,6 +876,56 @@
                     "config": {
                       "type": "boolean",
                       "default": true
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "widget"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "widget": {
+                  "const": "plugins"
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "priority": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000
+                },
+                "options": {
+                  "type": "object",
+                  "properties": {
+                    "expect": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "default": []
+                    },
+                    "latest": {
+                      "type": "string",
+                      "default": ""
+                    },
+                    "ttl": {
+                      "type": "integer",
+                      "minimum": 300,
+                      "maximum": 86400,
+                      "default": 3600
                     }
                   },
                   "additionalProperties": false
