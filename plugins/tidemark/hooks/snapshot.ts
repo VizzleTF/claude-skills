@@ -4,14 +4,14 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On, SessionContextBreakdown, SessionContextUsage, SessionRateLimit, Timer } from 'claude-code'
 
-import type { TidemarkCacheStats, TidemarkConfigState, TidemarkLimit, TidemarkSnapshot, TidemarkTrack } from '../types'
+import type { TidemarkCacheStats, TidemarkConfigState, TidemarkLimit, TidemarkPluginMark, TidemarkSnapshot, TidemarkTrack } from '../types'
 import { EMPTY_ALERT_MEMORY, evaluateAlerts } from './alerts'
 import { effectiveConfig } from './config-model'
 import { LONG_TTL_MS as CACHE_TTL_MS, SHORT_TTL_MS, baseModel, defaultTtl, learnEffort, validCost } from './model-utils'
 import type { EffortSupport } from './model-utils'
 import { EMPTY_PROBES, applyProbeResult, planProbes } from './probes'
 import type { ProbeOutcome, ProbeRequest } from './probes'
-import { addAgentStep, notePath, pick, reduceCompact, reduceContext, reduceModelSwitch, reduceResumed, reduceStep, themeOf } from './snapshot-reducers'
+import { addAgentStep, notePath, pick, reduceCompact, reduceContext, reduceModelSwitch, reduceResumed, reduceStep, takeMarks, themeOf } from './snapshot-reducers'
 
 export type Snapshot = TidemarkSnapshot
 
@@ -32,7 +32,7 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   ctx: null, history: [], compactions: 0, compactionLog: [], breakdown: null, limits: [], limitsLive: false,
   limitsAt: null, cache: null, cacheTtl: null, ttlDefault: null, cacheStats: NO_STATS, model: null, effort: null, agents: [],
   activeAgents: 0, cost: null, turnCost: null, sessionId: null, startedAt: null, speed: null, theme: 'dark',
-  goal: null, project: null,
+  goal: null, project: null, plugins: [],
 }
 const NO_TRACK: TidemarkTrack = { turnCostBase: null, turnStartedAt: null, turnOutput: 0 }
 
@@ -72,7 +72,7 @@ async function readTheme($: EngineInterface) {
 // account's quota and the theme stay.
 async function resetConversation($: EngineInterface, startedAt: number | null) {
   revision++
-  await set($, s => ({ ...EMPTY_SNAPSHOT, limits: s.limits, theme: s.theme, sessionId: s.sessionId, model: s.model, startedAt, goal: s.goal, project: s.project }))
+  await set($, s => ({ ...EMPTY_SNAPSHOT, limits: s.limits, theme: s.theme, sessionId: s.sessionId, model: s.model, startedAt, goal: s.goal, project: s.project, plugins: s.plugins }))
   await update($, track, () => NO_TRACK)
 }
 
@@ -188,6 +188,14 @@ async function readActiveAgents($: EngineInterface) {
   }))
 }
 
+// A SessionStart's result without the plugins' marks, and the marks: the model never sees them.
+function withoutMarks<R extends { additionalContext?: string[] }>(r: R): { result: R; marks: TidemarkPluginMark[] } {
+  const { marks, rest } = takeMarks(r.additionalContext)
+  if (marks.length === 0) return { result: r, marks }
+  const { additionalContext: _, ...other } = r
+  return { result: (rest.length > 0 ? { ...other, additionalContext: rest } : other) as R, marks }
+}
+
 // The engine installs readings after the hook returns; one coalesced read picks them up.
 function refreshSoon($: EngineInterface) {
   settling?.cancel()
@@ -223,25 +231,36 @@ const GIT_KEYS = ['gitRoot', 'gitStatus', 'gitDiff', 'gitFetch', 'gitRemote', 'g
 const logTo = ($: EngineInterface, where: string) => (err: unknown) =>
   $.ui.log(`${where}: ${err instanceof Error ? err.message : String(err)}`, { to: 'debug' })
 
+// `work`, or a `timeout` error after `ms`; the work itself is not cancelled.
+async function within<T>($: EngineInterface, ms: number, work: Promise<T>): Promise<T> {
+  let timer: Timer | undefined
+  const timeout = new Promise<never>((_, reject) => { timer = $.clock.after(ms, () => reject(new Error('timeout'))) })
+  try {
+    return await Promise.race([work, timeout])
+  } finally {
+    timer?.cancel()
+  }
+}
+
 async function runProbe($: EngineInterface, req: ProbeRequest, cwd: string): Promise<ProbeOutcome> {
   try {
     if (req.kind === 'process') {
       const r = await $.process.run(req.argv, { cwd, timeoutMs: req.timeoutMs, ...(req.stdin !== undefined && { stdin: req.stdin }), ...(req.env && { env: req.env }) })
       return r.exitCode === 0 ? { ok: true, stdout: r.stdout } : { ok: false, error: r.stderr.trim() || `exit ${r.exitCode}` }
     }
-    let timer: Timer | undefined
-    const timeout = new Promise<never>((_, reject) => { timer = $.clock.after(req.timeoutMs, () => reject(new Error('timeout'))) })
-    try {
-      // The one request tidemark makes itself; the address stays literal so a reader of the call sees the host.
-      // A timeout does not cancel it, so the next check waits until this one has settled.
-      const fetching = $.http.fetch('https://status.claude.com/api/v2/summary.json')
-      statusInFlight = true
-      void fetching.then(() => undefined, () => undefined).finally(() => { statusInFlight = false })
-      const r = await Promise.race([fetching, timeout])
+    if (req.kind === 'file') return { ok: true, text: await $.fs.read(req.path) }
+    if (req.kind === 'fetch') {
+      // The URL comes from the global config only (`plugins.latest`), never from a project's file.
+      const r = await within($, req.timeoutMs, $.http.fetch(req.url))
       return { ok: true, text: r.text, status: r.status }
-    } finally {
-      timer?.cancel()
     }
+    // The one request tidemark makes on its own; the address stays literal so a reader of the call sees the host.
+    // A timeout does not cancel it, so the next check waits until this one has settled.
+    const fetching = $.http.fetch('https://status.claude.com/api/v2/summary.json')
+    statusInFlight = true
+    void fetching.then(() => undefined, () => undefined).finally(() => { statusInFlight = false })
+    const r = await within($, req.timeoutMs, fetching)
+    return { ok: true, text: r.text, status: r.status }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
@@ -357,13 +376,24 @@ export function registerSnapshot(on: On): void {
   })
 
   // /clear, /resume and /branch start another conversation with no new session.start.
+  // Every SessionStart runs the plugins' hooks again, so their marks replace the last ones.
+  on('classic.SessionStart', { source: ['startup', 'compact'] }, async ($, e, next) => {
+    const { result, marks } = withoutMarks(await next(e))
+    await set($, () => ({ plugins: marks })).catch(logTo($, 'plugin marks'))
+    return result
+  })
+
   on('classic.SessionStart', { source: ['clear', 'resume', 'fork'] }, async ($, e, next) => {
+    let marks: TidemarkPluginMark[] = []
     try {
-      return await next(e)
+      const taken = withoutMarks(await next(e))
+      marks = taken.marks
+      return taken.result
     } finally {
       // A failure here goes to the debug log; it must not fail /clear, /resume or /branch.
       await (async () => {
         await resetConversation($, await $.clock.now())
+        await set($, () => ({ plugins: marks }))
         await load($)
         if (e.source !== 'clear') await resumed($, e)
       })().catch(logTo($, 'conversation reset'))

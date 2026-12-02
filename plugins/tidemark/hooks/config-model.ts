@@ -43,6 +43,7 @@ export const WIDGET_OPTIONS: Record<WidgetId, Record<string, OptionSpec>> = {
   flex: {},
   compact: {},
   actions: { config: bool(true) },
+  plugins: { expect: { kind: 'strings', default: [] }, latest: { kind: 'string', default: '' }, ttl: int(300, 86_400, 3600) },
 }
 
 export const WIDGET_IDS = Object.keys(WIDGET_OPTIONS) as WidgetId[]
@@ -67,7 +68,7 @@ const items = (...ids: WidgetId[]): WidgetItem[] => ids.map(widget => ({ widget 
 
 export const DEFAULT_CONFIG: Config = {
   version: 1,
-  lines: [items('project', 'context', 'compact', 'cache', 'flex', 'quota5h', 'quota7d', 'flex', 'sessionTime', 'git', 'model', 'cwd', 'actions')],
+  lines: [items('project', 'context', 'compact', 'cache', 'flex', 'quota5h', 'quota7d', 'flex', 'sessionTime', 'git', 'model', 'cwd', 'plugins', 'actions')],
   style: { separator: 'space', icons: 'nerd' },
   pane: { sections: SECTION_IDS.map(id => ({ id, enabled: true })) },
   alerts: { enabled: false, context: 80, quota5h: 90, quota7d: 90, cacheSeconds: 60 },
@@ -255,9 +256,9 @@ export function configPathsFrom(env: { xdg?: string; home?: string; userProfile?
 
 export type ConfigPaths = { global: string | null; project: string | null }
 
-// Options a project file may not set: it comes with the repository, so it could run a program or send a
-// gh/glab login to a host of its choosing. These come only from the global file.
-const GLOBAL_ONLY: Partial<Record<string, string[]>> = { command: ['command'], gitPr: ['githubHosts', 'gitlabHosts'] }
+// Options a project file may not set: it comes with the repository, so it could run a program, send a
+// gh/glab login to a host of its choosing or have tidemark fetch a URL. These come only from the global file.
+const GLOBAL_ONLY: Partial<Record<string, string[]>> = { command: ['command'], gitPr: ['githubHosts', 'gitlabHosts'], plugins: ['latest'] }
 
 function dropGlobalOnly(raw: Record<string, unknown>, path: string, warnings: string[]) {
   for (const lines of [raw.lines, isObject(raw.desktop) ? raw.desktop.lines : undefined]) {

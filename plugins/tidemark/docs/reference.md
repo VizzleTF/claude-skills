@@ -15,7 +15,7 @@
 - Limits
 - Troubleshooting
 
-This reference covers tidemark 0.5.3. The config is read from two JSON files, the project file over the global one. A top-level key in the project file replaces the same key of the global file whole: to add one widget in a project, repeat the whole `lines` in the project file. The options `command.command`, `gitPr.githubHosts` and `gitPr.gitlabHosts` are read from the global file only: in a cloned repository's project file they could run a program or send a host's credentials elsewhere. A project file that sets them gets a warning. Until a file exists, the default config applies; `Save` in the editor creates the file and its directories. A hand edit is picked up on the next prompt or within 30 seconds. An unknown key, widget or option and an invalid value are dropped, and the editor shows a warning. A file that does not parse is skipped: the band shows a dim `⚠ config`, and the editor shows the path and the error.
+This reference covers tidemark 0.6.0. The config is read from two JSON files, the project file over the global one. A top-level key in the project file replaces the same key of the global file whole: to add one widget in a project, repeat the whole `lines` in the project file. The options `command.command`, `gitPr.githubHosts`, `gitPr.gitlabHosts` and `plugins.latest` are read from the global file only: in a cloned repository's project file they could run a program, send a host's credentials elsewhere or make tidemark fetch a URL. A project file that sets them gets a warning. Until a file exists, the default config applies; `Save` in the editor creates the file and its directories. A hand edit is picked up on the next prompt or within 30 seconds. An unknown key, widget or option and an invalid value are dropped, and the editor shows a warning. A file that does not parse is skipped: the band shows a dim `⚠ config`, and the editor shows the path and the error.
 
 ## Commands
 
@@ -109,6 +109,7 @@ While a row is wider than the window, the visible widget with the lowest `priori
 | `command` | the first line of your command's output, `?` on failure | 20 |
 | `claudeStatus` | `● ok`, `● minor`, `● major`, `● critical` from status.claude.com | 20 |
 | `gitPr` | `#123 ✓`, `✗` or `…` for the current branch's PR or MR; needs `gh` or `glab` signed in, hidden without them or without a PR | 20 |
+| `plugins` | the plugins that marked themselves at session start, as `vi voice code work↑0.2.1`: a shared prefix up to a dash once, `↻0.8.2` when the copy on disk is another version than the session loaded (a restart picks it up), `↑0.2.1` when the release at `latest` is newer, `✗` for a name in `expect` with no mark; `✓` alone when narrow and all are current; hidden with no mark and nothing expected | 30 |
 | `compact` | a `/compact` button: compacts the conversation as `/compact` does; hidden on a subagent's transcript and until the session reports | 10 |
 | `actions` | a small `⚙` button that opens `/tidemark-config`; hidden until the session reports | never narrowed away; goes after every other widget |
 | `flex` | nothing; splits the row into groups: one `flex` sends the widgets after it to the right edge, two put the widgets between them in the middle | never narrowed away |
@@ -183,6 +184,9 @@ A row takes its first two `flex`; any other is dropped. The groups spread across
 | `gitPr` | `githubHosts` | array of strings | empty | GitHub hosts besides `github.com`; the global file only |
 | `gitPr` | `gitlabHosts` | array of strings | empty | GitLab hosts besides `gitlab.com`; the global file only |
 | `gitPr` | `ttl` | integer, s | `120` | 10–3600 |
+| `plugins` | `expect` | array of strings | empty | plugin names that must be loaded; one without a mark shows `✗` |
+| `plugins` | `latest` | string | empty | HTTPS URL of a plugin's released `plugin.json`, `{name}` replaced by the plugin's name; the global file only |
+| `plugins` | `ttl` | integer, s | `3600` | 300–86400; how often `latest` is fetched |
 
 `cache.ttl: auto` takes the lifetime a model switch, a resume or a pause over five minutes proved. Until then it takes the first one set: `FORCE_PROMPT_CACHING_5M`, `CLAUDE_CODE_PROMPT_CACHE_TTL`, the `promptCacheTtl` setting, `ENABLE_PROMPT_CACHING_1H`. With none set, it takes one hour on a subscription and five minutes otherwise. `5m` or `1h` pins the lifetime, for the cache alert too.
 
@@ -196,7 +200,7 @@ A preset is picked in the editor, changes the draft and is written on `Save`.
 |---|---|
 | `minimal` | context, quota5h |
 | `classic` | context, cache, quota5h, quota7d |
-| `default` | project, context, compact, cache, flex, quota5h, quota7d, flex, sessionTime, git, model, cwd, actions |
+| `default` | project, context, compact, cache, flex, quota5h, quota7d, flex, sessionTime, git, model, cwd, plugins, actions |
 | `full` | 1: project, goal, context, cache, quota5h, quota7d, cost; 2: model, cwd, git, sessionTime, compactions, tokenSpeed, agents |
 | `powerline` | `default` with `separator: "powerline"` and `icons: "nerd"` |
 
@@ -212,8 +216,9 @@ A disabled widget runs nothing. The default band runs `git` locally and `git fet
 | `gitPr` | `git status`, `git remote get-url origin`, then `gh pr view` for `github.com` and `githubHosts`, `glab mr view` for `gitlab.com` and `gitlabHosts`; any other host runs neither | once `ttl` has passed |
 | `command` | `sh -c <command>` | once `ttl` has passed |
 | `claudeStatus` | HTTPS GET to `status.claude.com` | once `ttl` has passed |
+| `plugins` | reads `.claude-plugin/plugin.json` in each marked plugin's folder; with `latest` set, an HTTPS GET of that URL per plugin | the file every minute, the URL once `ttl` has passed |
 
-Besides that, tidemark reads its config files and writes two kinds of file: a config on `Save` in `/tidemark-config`, and `.claude/tidemark-project.txt` on `/tidemark-project`. The plugin store keeps the last quota, which a new session shows dim until its own figure arrives, and the goals of the last sessions by session id. Nothing else leaves the machine: the only network calls are the `git`, `gh` and `glab` runs and the status page above.
+Besides that, tidemark reads its config files and writes two kinds of file: a config on `Save` in `/tidemark-config`, and `.claude/tidemark-project.txt` on `/tidemark-project`. The plugin store keeps the last quota, which a new session shows dim until its own figure arrives, and the goals of the last sessions by session id. Nothing else leaves the machine: the only network calls are the `git`, `gh` and `glab` runs, the status page and the `plugins.latest` URL above.
 
 ## Limits
 

@@ -18,7 +18,7 @@ const BREAKDOWN = (totalTokens: number): SessionContextBreakdown => ({
 const fill = (tokens: number) => ({ tokens, window: WINDOW, percent: Math.round(tokens / 10_000) })
 
 // What the fake host answers; tests change the fields between events.
-type World = { id: string; tokens?: number; estimate: number; limits: SessionRateLimit[]; startedAt: number; model: string; step?: TurnStepResult; settings?: Record<string, unknown> }
+type World = { id: string; tokens?: number; estimate: number; limits: SessionRateLimit[]; startedAt: number; model: string; step?: TurnStepResult; settings?: Record<string, unknown>; contexts?: string[] }
 
 function host(on: On, world: World, store: Record<string, unknown> = {}) {
   const writes: unknown[] = []
@@ -42,7 +42,7 @@ function host(on: On, world: World, store: Record<string, unknown> = {}) {
   on('turn.step', async function* () { return world.step! })
   on('turn.start', ($, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
-  on('classic.SessionStart', () => ({}))
+  on('classic.SessionStart', () => (world.contexts ? { additionalContext: world.contexts } : {}))
   on('classic.PostModelSwitch', () => ({}))
   on('agent.list', () => ({ value: [] }))
   on('config.list', () => ({ value: [] }))
@@ -128,6 +128,24 @@ test('growth keeps the last 8 totals and restarts on a compaction, /clear and an
   expect(await s.field('compactions')).toBe(0)
   expect(await s.field('startedAt')).toBe(NOW + 5 * MIN + 500)
   expect(await s.field('ctx')).toEqual({ window: WINDOW, model: MODEL, estimate: 9_000 })
+})
+
+test('plugin marks: kept from each SessionStart, taken out of the context the model gets', async ($, on) => {
+  const w = world({ contexts: ['# Reply style', 'tidemark:plugin vi-voice 0.8.1 /u/dev/my plugins/vi-voice', 'tidemark:plugin vi-work 0.1.0 /u/dev/vi-work'] })
+  const s = await start($, on, w)
+  const result = await $.classic.SessionStart({ source: 'startup' })
+  expect(result.additionalContext).toEqual(['# Reply style'])
+  expect(await s.field('plugins')).toEqual([
+    { name: 'vi-voice', version: '0.8.1', root: '/u/dev/my plugins/vi-voice' },
+    { name: 'vi-work', version: '0.1.0', root: '/u/dev/vi-work' },
+  ])
+  // /clear runs the hooks again: the new marks replace the old, and a result of marks alone carries no context.
+  w.contexts = ['tidemark:plugin vi-work 0.2.1 /u/dev/vi-work']
+  expect((await $.classic.SessionStart({ source: 'clear' })).additionalContext).toBeUndefined()
+  expect(await s.field('plugins')).toEqual([{ name: 'vi-work', version: '0.2.1', root: '/u/dev/vi-work' }])
+  w.contexts = ['no marks here']
+  expect((await $.classic.SessionStart({ source: 'compact' })).additionalContext).toEqual(['no marks here'])
+  expect(await s.field('plugins')).toEqual([])
 })
 
 test('quota: the stored figure, not live, until the session has its own; stored only when it changes', async ($, on) => {

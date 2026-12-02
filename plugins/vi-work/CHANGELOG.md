@@ -2,6 +2,12 @@
 
 All notable changes to the `vi-work` plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.2] - 2026-12-02
+
+### Added
+
+- A second `SessionStart` hook, `hooks/mark.sh`, prints the line `tidemark:plugin <name> <version> <folder>` as JSON `additionalContext`, so the tidemark band can show whether this plugin is loaded and in which version. tidemark takes the line out of the context; without tidemark the model sees this one line.
+
 ## [0.2.1] - 2026-11-28
 
 ### Fixed

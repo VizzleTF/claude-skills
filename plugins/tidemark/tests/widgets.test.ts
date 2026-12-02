@@ -185,8 +185,8 @@ test('nerd icons replace the text labels; the probe widgets are hidden until fil
   expect(full('quota7d', snap({ limits: [WEEK], limitsLive: true }), { icons: 'nerd' })).toBe('\uf073 7d 63% ↻ 2d7h')
   const own = { kind: 'seven_day_opus', percentUsed: 80, resetsAt: iso(30 * HOUR) }
   expect(full('quota7d', snap({ limits: [WEEK, own], limitsLive: true }), { icons: 'nerd' })).toBe('\uf073 7d opus 80% ↻ 1d6h')
-  for (const id of ['git', 'gitPr', 'command', 'claudeStatus']) expect(run(id, snap())).toEqual([])
-  expect(Object.keys(WIDGETS).length).toBe(20)
+  for (const id of ['git', 'gitPr', 'command', 'claudeStatus', 'plugins']) expect(run(id, snap())).toEqual([])
+  expect(Object.keys(WIDGETS).length).toBe(21)
 })
 
 test('compact and actions: /compact hidden on a subagent, config switchable; none before data', () => {
@@ -225,4 +225,33 @@ test('safeSpan: escape sequences and C0/C1 controls stripped; only plain https l
   expect(safeSpan({ text: '#1', href: 'https://github.com/o/r/pull/1' }).href).toBe('https://github.com/o/r/pull/1')
   expect(safeSpan({ text: '#1', href: 'javascript:alert(1)' }).href).toBeUndefined()
   expect(safeSpan({ text: '#1', href: 'https://x.example/\x1b]0;t\x07' }).href).toBeUndefined()
+})
+
+test('plugins: marked names with a shared prefix once, restart and update marks, expected ones missing', () => {
+  const marks = [
+    { name: 'vi-voice', version: '0.8.1', root: '/u/dev/vi-voice' },
+    { name: 'vi-code', version: '0.5.2', root: '/u/dev/vi-code' },
+    { name: 'vi-work', version: '0.1.0', root: '/u/dev/vi-work' },
+  ]
+  const s = snap({ plugins: marks })
+  expect(full('plugins', s)).toBe('vi voice code work')
+  expect(text(run('plugins', s).at(-1))).toBe('vi ✓')
+  const probes = {
+    'pluginDisk:vi-voice': { at: NOW, text: '0.8.2' },
+    'pluginLatest:vi-voice': { at: NOW, text: '0.9.0' },
+    'pluginLatest:vi-code': { at: NOW, text: '0.5.2' },
+    'pluginLatest:vi-work': { at: NOW, text: '0.10.0' },
+  }
+  const v = run('plugins', s, { probes, options: { expect: ['vi-voice', 'vi-extra'] } })
+  // The copy on disk wins over the release: a restart brings it.
+  expect(text(v[0])).toBe('vi voice↻0.8.2 code work↑0.10.0 extra✗')
+  expect(text(v[1])).toBe('vi voice↻ code work↑ extra✗')
+  expect(text(v[2])).toBe('vi voice↻ work↑ extra✗')
+  expect(spanOf(v[0], /extra/)?.tier).toBe(9)
+  expect(spanOf(v[0], /work/)?.tier).toBe(5)
+  // Names without one prefix stay whole; no mark and nothing expected hides it.
+  expect(full('plugins', snap({ plugins: [marks[0]!, { name: 'tidemark', version: '1', root: '/u/t' }] }))).toBe('vi-voice tidemark')
+  expect(run('plugins', snap())).toEqual([])
+  // A snapshot an older version stored has no plugins field.
+  expect(run('plugins', { ...snap(), plugins: undefined } as unknown as TidemarkSnapshot)).toEqual([])
 })

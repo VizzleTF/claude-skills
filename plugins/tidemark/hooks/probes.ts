@@ -1,4 +1,4 @@
-// External probes (git, gh/glab, a command, the Claude status page) as pure planning: the snapshot module
+// External probes (git, gh/glab, a command, the Claude status page, plugin versions) as pure planning: the snapshot module
 // runs what `planProbes` asks for and folds each outcome back with `applyProbeResult`. Nothing here calls
 // `$`; the engine only lets the hook's own file do that.
 import type { TidemarkConfig, TidemarkProbes, TidemarkSnapshot, TidemarkWidgetId, TidemarkWidgetItem } from '../types'
@@ -10,6 +10,8 @@ export type ProbesState = TidemarkProbes
 export type ProbeRequest =
   | { key: string; kind: 'process'; argv: string[]; stdin?: string; timeoutMs: number; env?: Record<string, string> }
   | { key: string; kind: 'status'; timeoutMs: number }
+  | { key: string; kind: 'file'; path: string }
+  | { key: string; kind: 'fetch'; url: string; timeoutMs: number }
 
 export type ProbeOutcome = { ok: true; stdout?: string; text?: string; status?: number } | { ok: false; error: string }
 
@@ -21,6 +23,9 @@ const FETCH_TIMEOUT_MS = 15_000
 const GIT_ROOT_TTL_S = 60
 const PR_TIMEOUT_MS = 10_000
 const STATUS_TIMEOUT_MS = 5_000
+// A plugin's manifest on disk is re-read this often: a sync or an update may replace it mid-session.
+const PLUGIN_DISK_TTL_S = 60
+const LATEST_TIMEOUT_MS = 10_000
 
 // A repository's own `.git/config` could otherwise run a program on every refresh: an fsmonitor command or a hook.
 const GIT = ['git', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null']
@@ -30,6 +35,9 @@ const remoteHost = (url: string) => /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^@/]+@)?([^
 
 // The key a command's result lives under.
 export const commandKey = (command: string) => `command:${command}`
+// The keys of a plugin's manifest on disk and of its latest release.
+export const pluginDiskKey = (name: string) => `pluginDisk:${name}`
+export const pluginLatestKey = (name: string) => `pluginLatest:${name}`
 
 // The requests due now: only for enabled widgets (of any surface) that need them, each when its result is older than its TTL.
 // git refreshes on every completed turn as well.
@@ -86,6 +94,20 @@ export function planProbes(
     run(commandKey(command), opt(item, 'ttl'), ['sh', '-c', command], opt(item, 'timeout'), stdin)
   }
 
+  // Each marked plugin's manifest where the session loaded it, and its latest release when a URL is set.
+  const plugins = first('plugins')
+  if (plugins) {
+    const latest = opt<string>(plugins, 'latest').trim()
+    for (const m of snap.plugins) {
+      const disk = pluginDiskKey(m.name)
+      if (due(disk, PLUGIN_DISK_TTL_S) && !out.some(r => r.key === disk)) out.push({ key: disk, kind: 'file', path: `${m.root.replace(/[\\/]+$/, '')}/.claude-plugin/plugin.json` })
+      const key = pluginLatestKey(m.name)
+      if (/^https:\/\//i.test(latest) && due(key, opt(plugins, 'ttl')) && !out.some(r => r.key === key)) {
+        out.push({ key, kind: 'fetch', url: latest.replaceAll('{name}', encodeURIComponent(m.name)), timeoutMs: LATEST_TIMEOUT_MS })
+      }
+    }
+  }
+
   const status = first('claudeStatus')
   if (status && due('claudeStatus', opt(status, 'ttl'))) out.push({ key: 'claudeStatus', kind: 'status', timeoutMs: STATUS_TIMEOUT_MS })
   return out
@@ -106,9 +128,25 @@ function kept(key: string, stdout: string): string {
   return stdout
 }
 
+// The `version` of a plugin.json text; undefined when it has none.
+export function manifestVersion(text: string | undefined): string | undefined {
+  try {
+    const v = JSON.parse(text ?? '')?.version
+    return typeof v === 'string' && v.trim() ? v.trim() : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const isPluginKey = (key: string) => key.startsWith('pluginDisk:') || key.startsWith('pluginLatest:')
+
 // One finished request folded into the state. A failure (an HTTP error status included) keeps the last
-// result beside the error; a success replaces both.
+// result beside the error; a success replaces both. A plugin manifest is kept as its version alone.
 export function applyProbeResult(probes: ProbesState, key: string, outcome: ProbeOutcome, now: number): ProbesState {
+  if (outcome.ok && isPluginKey(key) && !(outcome.status !== undefined && outcome.status >= 400)) {
+    const version = manifestVersion(outcome.text)
+    outcome = version !== undefined ? { ok: true, text: version } : { ok: false, error: 'no version in plugin.json' }
+  }
   if (outcome.ok && !(outcome.status !== undefined && outcome.status >= 400)) {
     const { ok: _, ...result } = outcome
     if (result.stdout !== undefined) result.stdout = kept(key, result.stdout)

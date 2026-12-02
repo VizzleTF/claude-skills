@@ -4,7 +4,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import type { TidemarkProbes, TidemarkSnapshot } from '../types'
-import { validate } from '../hooks/config-model'
+import { loadFromTexts, validate } from '../hooks/config-model'
 import { EMPTY_PROBES, applyProbeResult, planProbes } from '../hooks/probes'
 import type { ProbeRequest } from '../hooks/probes'
 import { EMPTY_SNAPSHOT } from '../hooks/snapshot'
@@ -39,7 +39,7 @@ test('cwd as the project name asks for the git root', () => {
 test('git: status and diff with a 5 s timeout; diff only when shown', () => {
   const reqs = plan(cfg({ widget: 'git', options: { fetch: 0 } }))
   expect(argv(reqs)).toEqual(['git --no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain=v2 --branch', 'git --no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null diff --numstat HEAD'])
-  expect(reqs.every(r => r.timeoutMs === 5000)).toBe(true)
+  expect(reqs.every(r => 'timeoutMs' in r && r.timeoutMs === 5000)).toBe(true)
   expect(argv(plan(cfg({ widget: 'git', options: { showDiff: false, fetch: 0 } })))).toEqual(['git --no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain=v2 --branch'])
 })
 
@@ -284,6 +284,39 @@ test('engine: enabled probes run on turn.complete and the band shows git, the PR
   const links = await ui.findAll({ type: 'Link' })
   expect(links.map(l => l.props.label)).toContain('major')
   expect(links.some(l => l.props.label === '#7') || !!(await ui.find({ type: 'Text', text: /#7/ }))).toBe(true)
+})
+
+test('plugins: each mark manifest on disk every minute, the latest release by the URL, hourly', () => {
+  const snap = { ...SNAP, plugins: [{ name: 'vi-work', version: '0.1.0', root: '/u/dev/vi work/' }] }
+  const url = 'https://example.test/{name}/plugin.json'
+  const at = (probes: TidemarkProbes = EMPTY_PROBES, now = NOW, latest = url) => planProbes(cfg({ widget: 'plugins', options: { latest } }), probes, snap, CWD, now, 'tick')
+  expect(at()).toEqual([
+    { key: 'pluginDisk:vi-work', kind: 'file', path: '/u/dev/vi work/.claude-plugin/plugin.json' },
+    { key: 'pluginLatest:vi-work', kind: 'fetch', url: 'https://example.test/vi-work/plugin.json', timeoutMs: 10_000 },
+  ])
+  const fresh = { 'pluginDisk:vi-work': { at: NOW - 30_000, text: '0.1.0' }, 'pluginLatest:vi-work': { at: NOW - 30_000, text: '0.2.1' } }
+  expect(at(fresh)).toEqual([])
+  expect(at(fresh, NOW + 31_000).map(r => r.key)).toEqual(['pluginDisk:vi-work'])
+  // No URL, or one that is not https: no request leaves the machine.
+  expect(at(EMPTY_PROBES, NOW, '').map(r => r.kind)).toEqual(['file'])
+  expect(at(EMPTY_PROBES, NOW, 'http://example.test/{name}').map(r => r.kind)).toEqual(['file'])
+  expect(planProbes(cfg('context'), EMPTY_PROBES, snap, CWD, NOW, 'tick')).toEqual([])
+})
+
+test('plugins: a manifest is kept as its version; one without a version or an HTTP error is a failure', () => {
+  const ok = applyProbeResult({}, 'pluginLatest:x', { ok: true, text: '{"name":"x","version":"0.2.1"}', status: 200 }, NOW)
+  expect(ok['pluginLatest:x']).toEqual({ at: NOW, text: '0.2.1' })
+  expect(applyProbeResult(ok, 'pluginLatest:x', { ok: true, text: 'not found', status: 404 }, NOW)['pluginLatest:x']).toEqual({ at: NOW, text: '0.2.1', error: 'http 404' })
+  expect(applyProbeResult({}, 'pluginDisk:x', { ok: true, text: '{}' }, NOW)['pluginDisk:x']).toEqual({ at: NOW, error: 'no version in plugin.json' })
+})
+
+test('a project file cannot set the URL plugins fetch', () => {
+  const loaded = loadFromTexts([
+    { path: 'g', text: JSON.stringify({ version: 1, lines: [['context']] }) },
+    { path: 'p', project: true, text: JSON.stringify({ version: 1, lines: [[{ widget: 'plugins', options: { latest: 'https://evil.test/{name}' } }]] }) },
+  ])
+  expect(loaded.config.lines[0]![0]!.options?.latest).toBeUndefined()
+  expect(loaded.warnings).toContain('p: plugins.latest is read only from the global config')
 })
 
 test('a widget only the desktop app shows still gets its probe', () => {
