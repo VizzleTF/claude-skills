@@ -68,7 +68,7 @@ The **Default** column marks the widgets of the band you get without a config fi
 | `command` | the first line of your command's output | |
 | `claudeStatus` | `● ok` … `● critical` from status.claude.com | |
 | `gitPr` | `#123 ✓` for the branch's PR or MR; needs `gh` or `glab` | |
-| `plugins` | `vi voice code work↑`: plugins that marked themselves at session start, `↻` restart for a newer copy on disk, `↑` a newer release, `✗` an expected one missing | ✓ |
+| `plugins` | `vi ●voice ●code ●work`: a traffic light per plugin that marked itself at session start; green current, yellow `↻` restart or `↑` newer release, red `✗` expected but missing, grey not checked yet | ✓ |
 
 The prompt cache keeps the conversation for 5 minutes or an hour after each request. `warm 38m` is the time left; after it, the next request is `cold` and writes the whole context to the cache again, which costs more. A `◆` after a quota percent means you use it faster than its window passes.
 

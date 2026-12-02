@@ -227,30 +227,41 @@ test('safeSpan: escape sequences and C0/C1 controls stripped; only plain https l
   expect(safeSpan({ text: '#1', href: 'https://x.example/\x1b]0;t\x07' }).href).toBeUndefined()
 })
 
-test('plugins: marked names with a shared prefix once, restart and update marks, expected ones missing', () => {
+test('plugins: a traffic light per plugin, the shared prefix once, the reason beside a yellow or red light', () => {
   const marks = [
     { name: 'vi-voice', version: '0.8.1', root: '/u/dev/vi-voice' },
     { name: 'vi-code', version: '0.5.2', root: '/u/dev/vi-code' },
     { name: 'vi-work', version: '0.1.0', root: '/u/dev/vi-work' },
   ]
   const s = snap({ plugins: marks })
-  expect(full('plugins', s)).toBe('vi voice code work')
-  expect(text(run('plugins', s).at(-1))).toBe('vi ✓')
-  const probes = {
-    'pluginDisk:vi-voice': { at: NOW, text: '0.8.2' },
-    'pluginLatest:vi-voice': { at: NOW, text: '0.9.0' },
-    'pluginLatest:vi-code': { at: NOW, text: '0.5.2' },
-    'pluginLatest:vi-work': { at: NOW, text: '0.10.0' },
+  const latest = { latest: 'https://example.test/{name}' }
+  const dots = (v: Span[] | undefined) => (v ?? []).filter(sp => sp.text.trim() === '●').map(sp => sp.role === 'dim' ? 'grey' : sp.tier)
+  // Nothing checked yet: grey lights.
+  expect(full('plugins', s)).toBe('vi ●voice ●code ●work')
+  expect(dots(run('plugins', s)[0])).toEqual(['grey', 'grey', 'grey'])
+  const current = {
+    'pluginDisk:vi-voice': { at: NOW, text: '0.8.1' }, 'pluginDisk:vi-code': { at: NOW, text: '0.5.2' }, 'pluginDisk:vi-work': { at: NOW, text: '0.1.0' },
+    'pluginLatest:vi-voice': { at: NOW, text: '0.8.1' }, 'pluginLatest:vi-code': { at: NOW, text: '0.5.2' }, 'pluginLatest:vi-work': { at: NOW, text: '0.1.0' },
   }
-  const v = run('plugins', s, { probes, options: { expect: ['vi-voice', 'vi-extra'] } })
-  // The copy on disk wins over the release: a restart brings it.
-  expect(text(v[0])).toBe('vi voice↻0.8.2 code work↑0.10.0 extra✗')
-  expect(text(v[1])).toBe('vi voice↻ code work↑ extra✗')
-  expect(text(v[2])).toBe('vi voice↻ work↑ extra✗')
-  expect(spanOf(v[0], /extra/)?.tier).toBe(9)
-  expect(spanOf(v[0], /work/)?.tier).toBe(5)
+  // The disk alone makes green without a latest URL; with one, green waits for the release check.
+  expect(dots(run('plugins', s, { probes: current })[0])).toEqual([2, 2, 2])
+  const noRelease = { ...current, 'pluginLatest:vi-code': { at: NOW, error: 'timeout' } }
+  expect(dots(run('plugins', s, { probes: noRelease, options: latest })[0])).toEqual([2, 'grey', 2])
+  const stale = {
+    ...current,
+    'pluginDisk:vi-voice': { at: NOW, text: '0.8.2' },
+    'pluginLatest:vi-work': { at: NOW, text: '0.10.0' },
+    // A folder a sync took away after the first read.
+    'pluginDisk:vi-code': { at: NOW, text: '0.5.2', error: 'ENOENT' },
+  }
+  const v = run('plugins', s, { probes: stale, options: { ...latest, expect: ['vi-voice', 'vi-extra'] } })
+  expect(text(v[0])).toBe('vi ●voice↻0.8.2 ●code↻ ●work↑0.10.0 ●extra✗')
+  expect(text(v[1])).toBe('vi ●voice ●code ●work ●extra')
+  expect(text(v[2])).toBe('vi ●●●●')
+  expect(dots(v[0])).toEqual([5, 5, 5, 9])
+  expect(dots(v[2])).toEqual([5, 5, 5, 9])
   // Names without one prefix stay whole; no mark and nothing expected hides it.
-  expect(full('plugins', snap({ plugins: [marks[0]!, { name: 'tidemark', version: '1', root: '/u/t' }] }))).toBe('vi-voice tidemark')
+  expect(full('plugins', snap({ plugins: [marks[0]!, { name: 'tidemark', version: '1', root: '/u/t' }] }))).toBe('●vi-voice ●tidemark')
   expect(run('plugins', snap())).toEqual([])
   // A snapshot an older version stored has no plugins field.
   expect(run('plugins', { ...snap(), plugins: undefined } as unknown as TidemarkSnapshot)).toEqual([])

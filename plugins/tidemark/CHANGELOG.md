@@ -2,6 +2,13 @@
 
 All notable changes to the `tidemark` plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.6.1] - 2026-12-02
+
+### Changed
+
+- The `plugins` widget is a traffic light per plugin: `vi ●voice ●code ●work`, narrowest `vi ●●●`. Green means checked and current, yellow means a restart (`↻`) or a newer release (`↑`) is due, red means an expected plugin is missing (`✗`), grey means a check has not come back yet. Before, a plugin with no mark looked the same whether it was checked or not.
+- A plugin whose folder is gone since the session started shows yellow `↻`: a sync put the new copy in another folder, and a restart picks it up.
+
 ## [0.6.0] - 2026-12-02
 
 ### Added
