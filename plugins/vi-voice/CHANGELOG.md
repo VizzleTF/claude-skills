@@ -2,6 +2,13 @@
 
 All notable changes to the `vi-voice` plugin, named `voice-ru` before 0.2.0. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-07
+
+### Added
+
+- When the list itself is the answer, as in "what are my options", every relevant item is shown, grouped; the cap of 2–4 options applies to a choice. Taken from i-have-adhd 0.5.0. 461 words.
+- Measured with Opus 5.5 on 8 list questions, 3 runs each: reference items covered rose from 7.25 to 7.71 per reply, on the AWS scheduler question from 4.7 to 7.3. Replies were 13% longer. Answers to "which one should I pick" did not change.
+
 ## [0.8.2] - 2026-12-02
 
 ### Added
