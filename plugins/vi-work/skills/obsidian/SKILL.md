@@ -8,6 +8,7 @@ when_to_use: Before the first read or write of the Obsidian vault in a session; 
 ## 1. Find the vault
 
 - The vault path on a machine is the line `Obsidian vault: <path>` in that machine's `~/.claude/CLAUDE.md`. Without that line, ask the user for the path: it blocks every vault step. Add the line once the user names the path.
+- That CLAUDE.md may also name a host with an always-synced copy of the vault. Write notes there over SSH and read from either copy: a headless LiveSync client on the host replicates them, so it does not matter whether Obsidian is open on this machine. Without such a host, or when it does not answer, write to the local copy.
 - A repository may link part of the vault into itself (an `obsidian/` folder or symlink). Those files are the vault, and every rule here applies to them.
 - A cloud session has no vault. It reaches the vault through the user's MacBook when the session is linked to it, which shows as tools named `mcp__remote-devices__*`. Without them, say the vault is out of reach and write nothing to it. Put the note text in the reply so it can be saved later.
 
@@ -34,7 +35,9 @@ when_to_use: Before the first read or write of the Obsidian vault in a session; 
 
 ## 5. Sync
 
-- Self-hosted LiveSync is the only sync. A change written to disk reaches other devices once Obsidian with LiveSync runs on that machine and replicates. When Obsidian is closed, say the change waits for its next start.
+- Self-hosted LiveSync is the only sync. A change written to the always-synced copy goes out at once. A change written to a local copy goes out while Obsidian with LiveSync runs on that machine; when it is closed, say the change waits for its next start.
+- On a desktop LiveSync stops while the Obsidian window is minimized or covered, unless `keepReplicationActiveInBackground` is on. When local changes do not leave a machine with Obsidian open, check that setting first.
+- LiveSync merges edits of different lines in a Markdown note. When two devices change the same line, `resolveConflictsByNewerFile` decides: with it on, the newer version wins and the other text is gone from the note. Read a note right before you edit it and change only the lines you need.
 - Two syncs on one vault corrupt notes. The core Sync plugin stays off: `"sync": false` in `.obsidian/core-plugins.json`. Obsidian may write over an outside edit of that file too, so change it only while Obsidian is closed. While it runs, ask the user to turn Sync off in Settings > Core plugins.
 - When the vault lives inside iCloud Drive or another synced folder, tell the user and do not move the vault yourself.
 - obsidian-git is a backup only: it commits and pushes on a timer. With `pullBeforePush` on, it pulls before each push, and LiveSync carries the merge to every device. When that setting is on, tell the user; turning it or git off is the user's decision.

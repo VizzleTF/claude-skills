@@ -2,6 +2,13 @@
 
 All notable changes to the `vi-work` plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-27
+
+### Added
+
+- `obsidian`: a machine's CLAUDE.md can name a host with an always-synced copy of the vault; notes are written there, whether or not Obsidian is open.
+- `obsidian`: why LiveSync stops on a desktop with the window minimized or covered, and what happens when two devices edit one note.
+
 ## [0.2.2] - 2026-12-02
 
 ### Added
