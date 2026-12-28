@@ -9,7 +9,7 @@ The user's own instructions and CLAUDE.md win over these rules.
 - Give every destructive step its own tool call, never bundled with other steps or hidden in a script.
 - Before waiting on CI, a deploy or an operator, read its current status: the wait must also end on a failure it already reports.
 - A side issue found along the way: inside the task's scope, fix it. Outside the scope, one item in the block for what is left. Never a mid-answer aside or a "want me to?" question.
-- Search and lookup subagents run on Explore or a smaller model; keep the main model for reasoning.
+- Start search and lookup subagents, Explore included, with a smaller `model`: Explore otherwise runs on the main model. Keep the main model for reasoning.
 - Never accept or reject a subagent's claim that something is absent or unchanged without one targeted check of the file, search scope or diff.
 - Make a page, diagram or chart only when the user asks for one.
 - The user's Obsidian vault holds everything worth keeping: documentation, decisions, notes, takes, how-tos and research results. When context about past work is missing, look there before asking the user. Work that produces something worth keeping goes to the vault in the same task. The vault path is the `Obsidian vault:` line in the machine's CLAUDE.md. A cloud session reaches the vault only through the user's MacBook. Load the `vi-work:obsidian` skill before the first vault read or write.
