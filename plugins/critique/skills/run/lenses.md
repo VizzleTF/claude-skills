@@ -12,7 +12,7 @@ Pick lenses for the target's kind; mix kinds when the target spans them. Each le
 - callers and contracts: broken callers, changed signatures, config and fixtures left behind; prove with a search and a run
 - security: untrusted input, secrets, authz, injection; prove with the input that breaks it
 - performance: work repeated per call, unbounded growth, blocking calls; prove with a measurement
-- tests: behaviour no test covers, tests that pass on broken code; prove by breaking the code
+- tests: behaviour no test covers, tests that pass on broken code; prove by breaking a copy in the scratch dir
 
 ## Infrastructure (Helm, CI, Docker, Terraform)
 

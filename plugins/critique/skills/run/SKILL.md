@@ -34,7 +34,7 @@ Lens: <name>: <questions>
 Prove with: <commands, e.g. helm template ..., pytest -k ..., a curl>
 Project rules a fix must keep: <CLAUDE.md and user decisions that bind fixes, quoted>
 Already rejected, do not raise again: <finding: reason>
-Scratch dir: <session scratchpad>/critique/<n>
+Scratch dir: <session scratchpad>/critique/<round>-<n>
 Round <k>: <round 1: whole target | round 2+: review only this diff and its regressions: the command or file list with hunks>
 ```
 

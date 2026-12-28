@@ -2,6 +2,13 @@
 
 All notable changes to the `vi-work` plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-28
+
+### Fixed
+
+- Search and lookup subagents get a smaller `model` on every start, Explore included. The rule treated Explore as a cheap model, but Claude Code runs Explore on the model of the main conversation.
+- A denied read-only step is no longer an exception: like any denied step, it waits until the user names it. The old sentence contradicted the ban on fetching the same data another way.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added

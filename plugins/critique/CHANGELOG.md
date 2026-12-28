@@ -2,6 +2,14 @@
 
 All notable changes to the `critique` plugin. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-28
+
+### Fixed
+
+- A critic creates its scratch dir first and runs the target's own code only when its writes and deletes land there or in a stub and it sends nothing but read-only queries. Test suites run from a copy. In an A/B on Sonnet 5.6 with test data, 8 of 10 critics of a backup script ran it against its real default folder, and its cleanup deleted an old backup there. With this rule 0 of 20 did, and they found the same defects.
+- The `tests` lens breaks a copy of the code in the scratch dir. Before, it asked the read-only critic to break the code itself.
+- Each round gets its own scratch dirs, so a critic does not test the code copy of an earlier round.
+
 ## [0.3.0] - 2026-11-27
 
 ### Added
